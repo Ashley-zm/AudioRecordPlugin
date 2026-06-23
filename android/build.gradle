@@ -1,0 +1,78 @@
+// AudioRecordPlugin —— Android Library 工程（单模块，工程根即 library）。
+// 构建：在 android/ 目录执行 `./gradlew assembleRelease`
+// 产物：android/build/outputs/aar/AudioRecordPlugin-release.aar  （重命名为 AudioRecordPlugin.aar 使用）
+//
+// 环境要求：JDK 17、Gradle 8.x、AGP 8.1.x（compileSdk 34 必须 AGP 8.1+）。
+// 若只能用 AGP 7.4 / JDK 11，请把 compileSdk/targetSdk 改为 33（代码本身兼容）。
+
+plugins {
+    id 'com.android.library' version '8.1.4'
+}
+
+android {
+    namespace 'com.aj.audiorecord'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 21
+        targetSdk 34
+        // 把“防混淆规则”一并带给宿主 App（保证 DCloud 反射加载本模块时不被混淆）
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // ===== 以下依赖均为 compileOnly（只参与编译，绝不打包进 aar）=====
+    // 运行时由宿主 uni-app（HBuilderX 离线 SDK / 云端基座）提供，重复打包会导致冲突。
+
+    // 本地 jar：uniapp-v8-release.jar
+    //   = 从离线 SDK 的 uniapp-v8-release.aar 中抽出的 classes.jar（含 io.dcloud.* 与 com.taobao.weex.*）
+    //   提供 UniModule / UniJSMethod / UniJSCallback / UniSDKInstance 等符号。
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+
+    // fastjson：提供 com.alibaba.fastjson.JSONObject（版本与离线 SDK 基座一致：1.2.83）
+    compileOnly 'com.alibaba:fastjson:1.2.83'
+
+    // androidx.annotation：@Nullable 等注解，编译期需要
+    compileOnly 'androidx.annotation:annotation:1.7.0'
+}
+
+// ============================================================================
+// 打包后自动产出 HBuilderX 可直接使用的 nativeplugins 目录：
+//   <仓库根>/nativeplugins/AudioRecordPlugin/
+//     package.json
+//     android/AudioRecordPlugin.aar
+// 把该 AudioRecordPlugin 目录整个拷进 uni-app 项目的 nativeplugins/ 即可。
+// ============================================================================
+def hbxPluginDir = new File(rootDir.parentFile, "nativeplugins/AudioRecordPlugin")
+
+tasks.register('copyToHBuilderX', Copy) {
+    dependsOn 'assembleRelease'
+    into hbxPluginDir
+    // 插件描述放到插件根目录
+    from(new File(rootDir.parentFile, "package.json"))
+    // aar 放到 android 子目录，并统一改名为 AudioRecordPlugin.aar
+    from(layout.buildDirectory.dir("outputs/aar")) {
+        include '*-release.aar'
+        rename '.*\\.aar', 'AudioRecordPlugin.aar'
+        into 'android'
+    }
+    doLast { println "==> HBuilderX 插件已更新: ${hbxPluginDir}" }
+}
+
+// assembleRelease 完成后自动执行，保证“打包产物即 HBuilderX 可用目录”
+afterEvaluate {
+    tasks.named('assembleRelease').configure { finalizedBy 'copyToHBuilderX' }
+}

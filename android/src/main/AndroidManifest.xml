@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AudioRecordPlugin 原生插件清单（library Manifest，打包时与宿主 App Manifest 合并）。
+
+  注意：
+  1. AGP 8+ 不允许在 Manifest 写 package 属性，包名改由 build.gradle 的 namespace 指定。
+  2. service 使用“全限定类名”，这样无论是 aar 集成还是源码集成都能正确解析。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 录音权限（运行时权限，需在页面侧申请） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- 前台服务权限（Android 9 / API 28+） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- Android 14 / API 34+ 麦克风类型前台服务专用权限 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+    <!-- Android 13 / API 33+ 通知权限（运行时权限，需在页面侧申请） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!--
+          录音前台服务。
+          android:exported="false"        不允许外部应用启动
+          android:foregroundServiceType   Android 10+ 必须声明，麦克风录音用 microphone
+        -->
+        <service
+            android:name="com.aj.audiorecord.AudioRecordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+
+</manifest>
